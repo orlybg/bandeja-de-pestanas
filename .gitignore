@@ -1,0 +1,8 @@
+/.android-tools/
+/.codex/
+/dist/
+*.apk
+*.idsig
+*.jks
+*.keystore
+*.p12
