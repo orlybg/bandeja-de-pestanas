@@ -31,8 +31,14 @@ jobs:
           sdkmanager --install "platforms;android-35" "build-tools;35.0.0" \
             "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
           sudo chmod a+rw /dev/kvm
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android-user"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'ANDROID_USER_HOME=%s\nANDROID_AVD_HOME=%s\n' \
+            "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           printf 'no\n' | avdmanager create avd --name share-test \
             --package "system-images;android-35;google_apis;x86_64"
+          test -f "$ANDROID_AVD_HOME/share-test.ini"
       - name: Build and install the app
         run: |
           sdk_root="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
@@ -47,7 +53,17 @@ jobs:
           nohup "$sdk_root/emulator/emulator" -avd share-test -no-window \
             -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect \
             > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 120 adb wait-for-device
+          emulator_pid=$!
+          for attempt in {1..60}; do
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+              exit 1
+            fi
+            if adb get-state 2>/dev/null | grep -qx device; then
+              break
+            fi
+            sleep 2
+          done
+          adb get-state | grep -qx device
           for attempt in {1..60}; do
             if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
               break
@@ -63,4 +79,4 @@ jobs:
         if: failure()
         run: |
           tail -n 70 "$RUNNER_TEMP/emulator.log" || true
-          adb logcat -d -s AndroidRuntime:E || true
+          timeout 12 adb logcat -d -s AndroidRuntime:E || true
