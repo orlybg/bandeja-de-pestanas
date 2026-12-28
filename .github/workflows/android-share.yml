@@ -18,7 +18,12 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Set up Android SDK
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407
+      - name: Set up Android emulator
         run: |
           sdkmanager --install "platforms;android-35" "build-tools;35.0.0" \
             "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
@@ -27,15 +32,16 @@ jobs:
             --package "system-images;android-35;google_apis;x86_64"
       - name: Build and install the app
         run: |
-          ./build.sh "$ANDROID_HOME"
+          sdk_root="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          ./build.sh "$sdk_root"
           keytool -genkeypair -keystore "$RUNNER_TEMP/smoke.p12" -storetype PKCS12 \
             -storepass android -alias smoke -keyalg RSA -keysize 2048 -validity 2 \
             -dname "CN=Android share test"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
+          "$sdk_root/build-tools/35.0.0/apksigner" sign \
             --ks "$RUNNER_TEMP/smoke.p12" --ks-pass pass:android \
             --out "$RUNNER_TEMP/bandeja.apk" dist/pestanas-unsigned.apk
           adb start-server
-          nohup "$ANDROID_HOME/emulator/emulator" -avd share-test -no-window \
+          nohup "$sdk_root/emulator/emulator" -avd share-test -no-window \
             -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect \
             > "$RUNNER_TEMP/emulator.log" 2>&1 &
           timeout 120 adb wait-for-device

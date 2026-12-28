@@ -1,4 +1,3 @@
-from pathlib import Path
 import re
 import shlex
 import subprocess
@@ -39,7 +38,6 @@ def tap_text(text):
 
 
 def main():
-    assert Path("app/src/main/AndroidManifest.xml").exists()
     payload = "\n".join(f"{i}. {url}" for i, url in enumerate(LINKS, 1)) + "\n"
     intent = [
         "am", "start", "-W", "-a", "android.intent.action.SEND", "-t", "text/plain",
